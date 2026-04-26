@@ -1,0 +1,717 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simply Volleyball</title>
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <!-- Auth Overlay (shown until logged in) -->
+    <div id="auth-overlay" class="auth-overlay">
+        <div class="auth-card">
+            <div class="auth-logo">🏐 Simply Volleyball</div>
+
+            <!-- Tab switcher -->
+            <div class="auth-tabs">
+                <button type="button" class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Log In</button>
+                <button type="button" class="auth-tab" id="tab-register" onclick="switchAuthTab('register')">Create Account</button>
+            </div>
+
+            <!-- Login Form -->
+            <div id="login-form" class="auth-form">
+                <div id="login-error" class="auth-error" style="display:none"></div>
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="login-username" autocomplete="username" placeholder="Enter your username">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="login-password" autocomplete="current-password" placeholder="Enter your password">
+                </div>
+                <button type="button" class="btn btn-primary auth-submit-btn" onclick="submitLogin()">Log In</button>
+            </div>
+
+            <!-- Register Form -->
+            <div id="register-form" class="auth-form" style="display:none">
+                <div id="register-error" class="auth-error" style="display:none"></div>
+                <div class="form-group">
+                    <label>Username</label>
+                    <input type="text" id="reg-username" autocomplete="username" placeholder="Choose a username">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="reg-password" autocomplete="new-password" placeholder="Min 8 characters" oninput="updatePasswordStrength()">
+                    <div id="password-strength-bar" class="pw-strength-bar" style="display:none">
+                        <div id="password-strength-fill" class="pw-strength-fill"></div>
+                    </div>
+                    <div id="password-strength-label" class="pw-strength-label"></div>
+                </div>
+                <div class="form-group">
+                    <label>I am a...</label>
+                    <div class="role-selector">
+                        <label class="role-option">
+                            <input type="radio" name="reg-role" value="coach">
+                            <span class="role-card">
+                                <span class="role-icon">🧑‍🏫</span>
+                                <span class="role-name">Coach</span>
+                            </span>
+                        </label>
+                        <label class="role-option">
+                            <input type="radio" name="reg-role" value="manager">
+                            <span class="role-card">
+                                <span class="role-icon">📋</span>
+                                <span class="role-name">Manager</span>
+                            </span>
+                        </label>
+                        <label class="role-option">
+                            <input type="radio" name="reg-role" value="player">
+                            <span class="role-card">
+                                <span class="role-icon">🏐</span>
+                                <span class="role-name">Player</span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-primary auth-submit-btn" onclick="submitRegister()">Create Account</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="navbar app-shell" style="display:none">
+        <div class="nav-container">
+            <div class="logo">
+                <h2>🏐 Simply Volleyball</h2>
+            </div>
+            <ul class="nav-menu">
+                <li><a href="#" data-page="dashboard" class="nav-link active">Dashboard</a></li>
+                <li><a href="#" data-page="members" class="nav-link">Members</a></li>
+                <li class="nav-item-lineup"><a href="#" data-page="lineup" class="nav-link">Smart Lineup</a></li>
+                <li><a href="#" data-page="schedule" class="nav-link">Schedule</a></li>
+                <li class="nav-item-analytics"><a href="#" data-page="analytics" class="nav-link">Analytics</a></li>
+                <li><a href="#" data-page="communication" class="nav-link">Messages</a></li>
+                <li><a href="#" data-page="development" class="nav-link">Development</a></li>
+                <li class="nav-item-staff" style="display:none"><a href="#" data-page="staff" class="nav-link">Staff</a></li>
+                <li class="nav-item-roster" style="display:none"><a href="#" data-page="roster" class="nav-link">Players</a></li>
+            </ul>
+            <div class="nav-user" id="nav-user">
+                <button class="notif-bell" id="notif-bell" onclick="toggleNotifPanel()" title="Notifications">
+                    🔔 <span class="notif-badge" id="notif-badge" style="display:none">0</span>
+                </button>
+                <div class="notif-panel" id="notif-panel" style="display:none">
+                    <div class="notif-panel-header">
+                        <strong>Notifications</strong>
+                        <button class="btn-icon" onclick="clearNotifs()">Clear all</button>
+                    </div>
+                    <div id="notif-list"><p class="empty-state" style="padding:12px">No notifications</p></div>
+                </div>
+                <span class="nav-username" id="nav-username"></span>
+                <span class="nav-role-badge" id="nav-role-badge"></span>
+                <button class="btn-logout" onclick="logoutUser()">Log Out</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-container app-shell" style="display:none">
+        <!-- Dashboard Page -->
+        <div id="dashboard-page" class="page active">
+            <h1>Dashboard</h1>
+
+            <!-- Quick Stats -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">👥</div>
+                    <div class="stat-info">
+                        <h3 id="total-players">0</h3>
+                        <p>Total Players</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📅</div>
+                    <div class="stat-info">
+                        <h3 id="upcoming-events">0</h3>
+                        <p>Upcoming Events</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">⚠️</div>
+                    <div class="stat-info">
+                        <h3 id="position-alerts">0</h3>
+                        <p>Position Alerts</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">✅</div>
+                    <div class="stat-info">
+                        <h3 id="avg-attendance">0%</h3>
+                        <p>Avg Attendance</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Alerts -->
+            <div class="section">
+                <h2>Recent Alerts</h2>
+                <div id="alerts-container" class="alerts-list">
+                    <p class="empty-state">No alerts at this time</p>
+                </div>
+            </div>
+
+            <!-- Upcoming Events -->
+            <div class="section">
+                <h2>Upcoming Events</h2>
+                <div id="dashboard-events" class="events-list">
+                    <p class="empty-state">No upcoming events</p>
+                </div>
+            </div>
+
+            <div class="section" id="announcements-section">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                    <h2 style="margin:0">Announcements</h2>
+                    <button class="btn btn-primary coach-manager-only" onclick="showPostAnnouncementModal()">+ Post</button>
+                </div>
+                <div id="announcements-list">
+                    <p class="empty-state">No announcements yet.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Members Page -->
+        <div id="members-page" class="page">
+            <h1>Member & Team Management</h1>
+
+            <div class="page-actions">
+                <button class="btn btn-primary coach-only" onclick="showAddPlayerModal()">+ Add New Player</button>
+                <input type="text" id="player-search" placeholder="Search players..." class="search-input">
+            </div>
+
+            <div class="filters">
+                <select id="position-filter" onchange="filterPlayers()">
+                    <option value="all">All Positions</option>
+                    <option value="Setter">Setter</option>
+                    <option value="Libero">Libero</option>
+                    <option value="Middle Blocker">Middle Blocker</option>
+                    <option value="Outside Hitter">Outside Hitter</option>
+                    <option value="Opposite">Opposite</option>
+                    <option value="Defensive Specialist">Defensive Specialist</option>
+                </select>
+            </div>
+
+            <div id="players-grid" class="players-grid"></div>
+        </div>
+
+        <!-- Smart Lineup Planner Page -->
+        <div id="lineup-page" class="page">
+            <h1>🎯 Smart Lineup Planner</h1>
+            <p class="subtitle">AI-powered position-aware lineup generation</p>
+
+            <div class="lineup-controls">
+                <div class="form-group">
+                    <label>Select Event:</label>
+                    <select id="lineup-event-select">
+                        <option value="">Choose an event...</option>
+                    </select>
+                </div>
+                <button class="btn btn-primary" onclick="generateLineup()">Generate Optimal Lineup</button>
+                <button class="btn btn-success" onclick="saveCurrentLineup()" id="save-lineup-btn" style="display:none">Save Lineup</button>
+                <button class="btn btn-secondary" onclick="loadSavedLineup()" id="load-lineup-btn" style="display:none">Load Saved</button>
+                <button class="btn btn-warning coach-only" onclick="showSaveTemplateModal()" id="save-tmpl-btn" style="display:none">Save as Template</button>
+                <button class="btn btn-secondary coach-only" onclick="showLoadTemplateModal()">Load Template</button>
+                <span id="lineup-save-status" style="font-size:0.85em;color:#2ecc71;margin-left:8px;"></span>
+            </div>
+
+            <div id="position-alerts-section" class="alerts-section"></div>
+
+            <div class="lineup-display">
+                <div class="lineup-section">
+                    <h2>Starting Lineup</h2>
+                    <div id="starting-lineup" class="court-positions">
+                        <div class="position-slot" data-position="Setter">
+                            <span class="position-label">Setter</span>
+                            <div class="player-slot empty">Not assigned</div>
+                        </div>
+                        <div class="position-slot" data-position="Libero">
+                            <span class="position-label">Libero</span>
+                            <div class="player-slot empty">Not assigned</div>
+                        </div>
+                        <div class="position-slot" data-position="Middle Blocker">
+                            <span class="position-label">Middle Blocker 1</span>
+                            <div class="player-slot empty">Not assigned</div>
+                        </div>
+                        <div class="position-slot" data-position="Middle Blocker">
+                            <span class="position-label">Middle Blocker 2</span>
+                            <div class="player-slot empty">Not assigned</div>
+                        </div>
+                        <div class="position-slot" data-position="Outside Hitter">
+                            <span class="position-label">Outside Hitter 1</span>
+                            <div class="player-slot empty">Not assigned</div>
+                        </div>
+                        <div class="position-slot" data-position="Outside Hitter">
+                            <span class="position-label">Outside Hitter 2</span>
+                            <div class="player-slot empty">Not assigned</div>
+                        </div>
+                        <div class="position-slot" data-position="Opposite">
+                            <span class="position-label">Opposite</span>
+                            <div class="player-slot empty">Not assigned</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lineup-section">
+                    <h2>Bench Players</h2>
+                    <div id="bench-players" class="bench-list">
+                        <p class="empty-state">No bench players assigned</p>
+                    </div>
+                </div>
+
+                <div class="lineup-section">
+                    <h2>Rotation Planner</h2>
+                    <div id="rotation-planner" class="rotation-section">
+                        <p class="info-text">Generate a lineup first to see rotation suggestions</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Schedule Page -->
+        <div id="schedule-page" class="page">
+            <h1>Event & Calendar Management</h1>
+
+            <div class="page-actions">
+                <button class="btn btn-primary coach-only" onclick="showAddEventModal()">+ Add New Event</button>
+            </div>
+
+            <div class="calendar-view">
+                <!-- Calendar header -->
+                <div class="cal-nav">
+                    <button type="button" class="btn btn-secondary cal-nav-btn" onclick="changeMonth(-1)">&#8249;</button>
+                    <span id="cal-month-label" class="cal-month-label"></span>
+                    <button type="button" class="btn btn-secondary cal-nav-btn" onclick="changeMonth(1)">&#8250;</button>
+                </div>
+                <div id="cal-grid" class="cal-grid"></div>
+
+                <!-- Events list for selected day / upcoming / past -->
+                <div class="cal-events-section">
+                    <div class="events-tab-bar">
+                        <button type="button" class="events-tab active" id="etab-upcoming" onclick="switchEventsTab('upcoming')">Upcoming</button>
+                        <button type="button" class="events-tab"        id="etab-past"     onclick="switchEventsTab('past')">Past</button>
+                    </div>
+                    <h3 id="cal-events-title"></h3>
+                    <div id="events-list" class="events-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analytics Page -->
+        <div id="analytics-page" class="page">
+            <h1>Advanced Analytics & Reporting</h1>
+
+            <div class="analytics-grid">
+                <div class="analytics-card">
+                    <h3>Player Attendance</h3>
+                    <div class="chart-container"><canvas id="attendanceCanvas"></canvas></div>
+                </div>
+
+                <div class="analytics-card">
+                    <h3>Position Coverage</h3>
+                    <div class="chart-container"><canvas id="positionCanvas"></canvas></div>
+                </div>
+
+                <div class="analytics-card">
+                    <h3>Top Performers</h3>
+                    <div class="chart-container"><canvas id="performanceCanvas"></canvas></div>
+                </div>
+
+                <div class="analytics-card">
+                    <h3>Average Skill Breakdown</h3>
+                    <div class="chart-container"><canvas id="skillsCanvas"></canvas></div>
+                </div>
+
+                <div class="analytics-card analytics-card-wide">
+                    <h3>Club Summary</h3>
+                    <div id="growth-metrics" class="metrics-display"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Communication Page -->
+        <div id="communication-page" class="page">
+            <h1>Messages</h1>
+
+            <div class="communication-layout">
+                <!-- Sidebar -->
+                <div class="chat-sidebar">
+                    <div class="sidebar-actions">
+                        <button class="btn btn-primary new-msg-btn" onclick="showNewMessageModal()">+ Direct</button>
+                        <button class="btn btn-secondary new-msg-btn" onclick="showNewGroupModal()">+ Group</button>
+                    </div>
+
+                    <div class="sidebar-section-tabs">
+                        <button type="button" class="sidebar-tab active" id="tab-dms"    onclick="switchMsgTab('dms')">Direct</button>
+                        <button type="button" class="sidebar-tab"        id="tab-groups" onclick="switchMsgTab('groups')">Groups</button>
+                    </div>
+
+                    <div id="dms-panel">
+                        <div id="conversations-list" class="conversations">
+                            <p class="empty-state">No conversations yet</p>
+                        </div>
+                    </div>
+
+                    <div id="groups-panel" style="display:none">
+                        <div id="groups-list" class="conversations">
+                            <p class="empty-state">No group chats yet</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main chat area -->
+                <div class="chat-main">
+                    <div id="chat-header" class="chat-header" style="display:none">
+                        <div id="chat-header-avatar" class="chat-header-avatar">?</div>
+                        <div>
+                            <span id="chat-header-name" class="chat-header-name"></span>
+                            <span id="chat-header-role" class="chat-header-role"></span>
+                        </div>
+                    </div>
+                    <div id="chat-messages" class="chat-messages">
+                        <p class="empty-state">Select a conversation or start a new one</p>
+                    </div>
+                    <div class="chat-input-area">
+                        <input type="text" id="message-input" placeholder="Select a conversation first..." disabled>
+                        <button class="btn btn-primary" id="send-btn" onclick="sendMessage()" disabled>Send</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Player Development Page -->
+        <div id="development-page" class="page">
+            <h1>Player Development & Skills Tracking</h1>
+
+            <div class="page-actions">
+                <select id="dev-player-select" onchange="loadPlayerDevelopment()">
+                    <option value="">Select a player...</option>
+                </select>
+            </div>
+
+            <div id="development-content" class="development-content">
+                <p class="empty-state">Select a player to view their development progress</p>
+            </div>
+        </div>
+
+        <!-- Staff Page (manager only) -->
+        <div id="staff-page" class="page">
+            <h1>Staff</h1>
+            <p class="subtitle">Registered coaches and managers</p>
+            <div id="staff-list" class="accounts-grid"></div>
+        </div>
+
+        <!-- Roster Page (coach only) -->
+        <div id="roster-page" class="page">
+            <h1>Players</h1>
+            <p class="subtitle">Registered player accounts</p>
+            <div id="roster-list" class="accounts-grid"></div>
+        </div>
+
+    </div>
+
+    <!-- Modal: Add Player -->
+    <div id="add-player-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('add-player-modal')">&times;</span>
+            <h2>Add New Player</h2>
+            <form id="add-player-form" onsubmit="addPlayer(event)">
+                <div class="form-group">
+                    <label>Full Name *</label>
+                    <input type="text" name="name" required>
+                </div>
+                <div class="form-group">
+                    <label>Age *</label>
+                    <input type="number" name="age" required min="10" max="50">
+                </div>
+                <div class="form-group">
+                    <label>Position *</label>
+                    <select name="position" required>
+                        <option value="">Select Position</option>
+                        <option value="Setter">Setter</option>
+                        <option value="Libero">Libero</option>
+                        <option value="Middle Blocker">Middle Blocker</option>
+                        <option value="Outside Hitter">Outside Hitter</option>
+                        <option value="Opposite">Opposite</option>
+                        <option value="Defensive Specialist">Defensive Specialist</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Skill Level *</label>
+                    <select name="skillLevel" required>
+                        <option value="">Select Level</option>
+                        <option value="Beginner">Beginner</option>
+                        <option value="Intermediate">Intermediate</option>
+                        <option value="Advanced">Advanced</option>
+                        <option value="Elite">Elite</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Email</label>
+                    <input type="email" name="email">
+                </div>
+                <div class="form-group">
+                    <label>Phone</label>
+                    <input type="tel" name="phone">
+                </div>
+                <div class="form-group">
+                    <label>Emergency Contact Name</label>
+                    <input type="text" name="emergencyName">
+                </div>
+                <div class="form-group">
+                    <label>Emergency Contact Phone</label>
+                    <input type="tel" name="emergencyPhone">
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('add-player-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Player</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Add Event -->
+    <div id="add-event-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('add-event-modal')">&times;</span>
+            <h2>Add New Event</h2>
+            <div id="add-event-error" class="auth-error" style="display:none"></div>
+            <form id="add-event-form" onsubmit="addEvent(event)">
+                <div class="form-group">
+                    <label>Event Name *</label>
+                    <input type="text" name="name" required>
+                </div>
+                <div class="form-group">
+                    <label>Event Type *</label>
+                    <select name="type" required>
+                        <option value="">Select Type</option>
+                        <option value="Match">Match</option>
+                        <option value="Training">Training Session</option>
+                        <option value="Tournament">Tournament</option>
+                        <option value="Meeting">Team Meeting</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Date *</label>
+                    <input type="date" name="date" required>
+                </div>
+                <div class="form-group">
+                    <label>Time *</label>
+                    <input type="time" name="time" required>
+                </div>
+                <div class="form-group">
+                    <label>Location</label>
+                    <input type="text" name="location">
+                </div>
+                <div class="form-group">
+                    <label>Notes</label>
+                    <textarea name="notes" rows="3"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('add-event-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Event</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Save Lineup Template -->
+    <div id="save-template-modal" class="modal">
+        <div class="modal-content" style="max-width:400px">
+            <span class="close" onclick="closeModal('save-template-modal')">&times;</span>
+            <h2>Save Lineup Template</h2>
+            <div class="form-group">
+                <label>Template Name</label>
+                <input type="text" id="template-name" placeholder="e.g. Strong Defense">
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('save-template-modal')">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="submitSaveTemplate()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Load Lineup Template -->
+    <div id="load-template-modal" class="modal">
+        <div class="modal-content" style="max-width:450px">
+            <span class="close" onclick="closeModal('load-template-modal')">&times;</span>
+            <h2>Load Lineup Template</h2>
+            <div id="templates-list" style="max-height:350px;overflow-y:auto;"></div>
+        </div>
+    </div>
+
+    <!-- Modal: Post Announcement -->
+    <div id="announcement-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('announcement-modal')">&times;</span>
+            <h2>Post Announcement</h2>
+            <div class="form-group">
+                <label>Message</label>
+                <textarea id="announcement-content" rows="4" placeholder="Type your announcement..."></textarea>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('announcement-modal')">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="submitAnnouncement()">Post</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Edit Event -->
+    <div id="edit-event-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('edit-event-modal')">&times;</span>
+            <h2>Edit Event</h2>
+            <div id="edit-event-error" class="auth-error" style="display:none"></div>
+            <input type="hidden" id="edit-event-id">
+            <form id="edit-event-form" onsubmit="submitEditEvent(event)">
+                <div class="form-group">
+                    <label>Event Name *</label>
+                    <input type="text" id="edit-event-name" required>
+                </div>
+                <div class="form-group">
+                    <label>Event Type *</label>
+                    <select id="edit-event-type" required>
+                        <option value="Match">Match</option>
+                        <option value="Training">Training Session</option>
+                        <option value="Tournament">Tournament</option>
+                        <option value="Meeting">Team Meeting</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Date *</label>
+                    <input type="date" id="edit-event-date" required>
+                </div>
+                <div class="form-group">
+                    <label>Time *</label>
+                    <input type="time" id="edit-event-time" required>
+                </div>
+                <div class="form-group">
+                    <label>Location</label>
+                    <input type="text" id="edit-event-location">
+                </div>
+                <div class="form-group">
+                    <label>Notes</label>
+                    <textarea id="edit-event-notes" rows="3"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('edit-event-modal')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Attendance -->
+    <div id="attendance-modal" class="modal">
+        <div class="modal-content" style="max-width:500px">
+            <span class="close" onclick="closeModal('attendance-modal')">&times;</span>
+            <h2>Mark Attendance — <span id="att-event-name"></span></h2>
+            <div style="margin-bottom:10px;display:flex;gap:8px;">
+                <button class="btn btn-success btn-sm" onclick="markAllAttendance(true)">Mark All Present</button>
+                <button class="btn btn-danger btn-sm" onclick="markAllAttendance(false)">Mark All Absent</button>
+            </div>
+            <div id="attendance-player-list" style="max-height:350px;overflow-y:auto;"></div>
+        </div>
+    </div>
+
+    <!-- Modal: Edit Player Stats (coach only) -->
+    <div id="edit-stats-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('edit-stats-modal')">&times;</span>
+            <h2>Edit Stats — <span id="edit-stats-player-name"></span></h2>
+            <input type="hidden" id="edit-stats-player-id">
+
+            <div class="stats-editor">
+
+                <div class="stat-row">
+                    <label>Performance <span class="stat-val" id="edit-performance-val"></span></label>
+                    <input type="range" id="edit-performance" min="0" max="100" oninput="updateSliderDisplay('performance')">
+                </div>
+
+                <div class="stat-row">
+                    <label>Attendance <span class="stat-val" id="edit-attendance-val"></span>%</label>
+                    <input type="range" id="edit-attendance" min="0" max="100" oninput="updateSliderDisplay('attendance')">
+                </div>
+
+                <h3 class="stats-section-title">Skills</h3>
+
+                <div class="stat-row">
+                    <label>Serving <span class="stat-val" id="edit-skill_serving-val"></span></label>
+                    <input type="range" id="edit-skill_serving" min="0" max="100" oninput="updateSliderDisplay('skill_serving')">
+                </div>
+
+                <div class="stat-row">
+                    <label>Passing <span class="stat-val" id="edit-skill_passing-val"></span></label>
+                    <input type="range" id="edit-skill_passing" min="0" max="100" oninput="updateSliderDisplay('skill_passing')">
+                </div>
+
+                <div class="stat-row">
+                    <label>Setting <span class="stat-val" id="edit-skill_setting-val"></span></label>
+                    <input type="range" id="edit-skill_setting" min="0" max="100" oninput="updateSliderDisplay('skill_setting')">
+                </div>
+
+                <div class="stat-row">
+                    <label>Blocking <span class="stat-val" id="edit-skill_blocking-val"></span></label>
+                    <input type="range" id="edit-skill_blocking" min="0" max="100" oninput="updateSliderDisplay('skill_blocking')">
+                </div>
+
+                <div class="stat-row">
+                    <label>Attacking <span class="stat-val" id="edit-skill_attacking-val"></span></label>
+                    <input type="range" id="edit-skill_attacking" min="0" max="100" oninput="updateSliderDisplay('skill_attacking')">
+                </div>
+
+            </div>
+
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('edit-stats-modal')">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="savePlayerStats()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Create Group Chat -->
+    <div id="create-group-modal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('create-group-modal')">&times;</span>
+            <h2>Create Group Chat</h2>
+            <div id="create-group-error" class="auth-error" style="display:none"></div>
+            <div class="form-group">
+                <label>Group Name *</label>
+                <input type="text" id="group-name-input" placeholder="e.g. Attack Squad">
+            </div>
+            <div class="form-group">
+                <label>Add Members</label>
+                <div id="group-member-picker" class="member-picker"></div>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('create-group-modal')">Cancel</button>
+                <button type="button" class="btn btn-primary"   onclick="createGroup()">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- User picker overlay (global, not inside any page) -->
+    <div id="user-picker-overlay" class="user-picker-overlay" style="display:none" onclick="if(event.target===this)closeUserPicker()">
+        <div class="user-picker-card">
+            <div class="user-picker-header">
+                <h3>Start a conversation</h3>
+                <button type="button" class="close" onclick="closeUserPicker()">&times;</button>
+            </div>
+            <div id="user-picker" class="user-picker-list"></div>
+        </div>
+    </div>
+
+    {% csrf_token %}
+    <script src="{% static 'js/script.js' %}"></script>
+</body>
+</html>
